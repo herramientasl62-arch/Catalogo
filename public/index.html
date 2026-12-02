@@ -9520,34 +9520,43 @@ function productName(card){
     return (h3 ? h3.textContent : '').trim();
 }
 
-  function categoryName(card){
-    const em = card.querySelector('.meta em');
-    const raw = (em ? em.textContent : 'Sin categoría').trim();
-    const key = normalizeText(raw);
-    const groups = {
-      'Cubos, dados y accesorios': ['cubos y accesorios','cubos de impacto','cubos/juego de cubos','cubos','extensiones','manerales','ratchets'],
-      'Extractores y separadores': ['extractores y separadores','extractores'],
-      'Gatas y elevación': ['gatas','gatas de botella','gatas hidraulicas','gatas para transmision','elevacion','gruas y soportes'],
-      'Llaves y herramientas de apriete': ['llaves','llaves y palancas','llaves de impacto','torquimetros','multiplicadores'],
-      'Herramientas eléctricas y neumáticas': ['herramientas electricas','herramientas neumaticas','taladros','mototool','pistolas','pistolas y aire','accesorios neumaticos'],
-      'Roscas, corte y abrasivos': ['roscas y reparacion','machos y tarrajas','tarrajas','brocas','discos y abrasivos'],
-      'Medición y diagnóstico': ['medicion y diagnostico','diagnostico automotriz'],
-      'Prensas y equipos hidráulicos': ['prensas hidraulicas','prensas','equipos hidraulicos'],
-      'Carga, remolque y sujeción': ['carga y remolque','remolque','carga y transporte','linga y sujecion'],
-      'Taller, almacenamiento y accesorios': ['accesorios de taller','accesorios','equipos de taller','almacenamiento','camillas y carritos','burras','borrachos'],
-      'Lubricación y mantenimiento': ['aceite y servicio','lubricacion','bombas'],
-      'Herramientas automotrices': ['herramientas automotrices','automotriz'],
-      'Frenos y suspensión': ['frenos','suspension'],
-      'Compresores y aire': ['compresores'],
-      'Motor y válvulas': ['motor y valvulas'],
-      'Herramientas manuales': ['alicates','destornilladores'],
-      'Otros equipos': ['construccion','llantas','baterias','soldadura']
-    };
-    for(const [group, members] of Object.entries(groups)){
-      if(members.includes(key)) return group;
-    }
-    return raw;
-  }
+function categoryName(card){
+ if(card.dataset.categoryLabel) return card.dataset.categoryLabel;
+ const name=normalizeText(productName(card));
+ const raw=(card.querySelector('.meta em')?.textContent || 'Sin categoría').trim();
+ const key=normalizeText(raw);
+ const rules=[
+ [/^gata\b/,'Gatas'],[/^burras?\b/,'Burras y soportes de seguridad'],[/^juego de borrachos/,'Borrachos'],
+ [/^(juego de )?cubos?\b/,'Cubos y juegos de cubos'],[/^adaptadores?\b|^extension\b|^maneral\b/,'Adaptadores, extensiones y manerales'],
+ [/^ratchet\b/,'Ratchets'],[/^llave de impacto\b/,'Llaves de impacto'],[/^torquimetro\b/,'Torquímetros'],
+ [/^compresor (de )?anillos|^compresor de resortes de valvula/,'Motor y válvulas'],[/^compresor de? ?resortes|^compresor para resortes/,'Suspensión y resortes'],
+ [/^compresor \d/,'Compresores de aire'],[/^manguera para compresor|^acople rapido/,'Accesorios neumáticos'],
+ [/^prensa de banco/,'Prensas de banco'],[/^prensa hidraulica/,'Prensas hidráulicas'],[/^piston hidraulico/,'Pistones hidráulicos'],
+ [/^grua|^pluma hidraulica|^soporte (para motor|transversal)|^elevador|^tecle/,'Grúas, elevadores y soportes de motor'],
+ [/^juego de puntas|^set de piedras|^set cuchilla/,'Puntas y accesorios de herramientas'],
+ [/^medidor fugas de radiador/,'Medición y diagnóstico'],[/^extractor de inyectores/,'Extractores y separadores'],
+ [/^juego de (desatornilladores|destornilladores)|^set de (desatornilladores|destornilladores)|^destornillador/,'Destornilladores'],
+ [/^juego de alicates|^alicates? /,'Alicates'],[/^camilla/,'Camillas y asientos de taller'],[/^asiento/,'Camillas y asientos de taller'],[/^carrit?o para herramientas|^caja (de|para) herramientas|^gabinete/,'Almacenamiento de herramientas']
+ ];
+ for(const [pattern,label] of rules) if(pattern.test(name)) return label;
+ const groups={
+ 'Extractores y separadores':['extractores','extractores y separadores'],
+ 'Llaves y palancas':['llaves','llaves y palancas'],
+ 'Herramientas eléctricas':['herramientas electricas','taladros'],
+ 'Herramientas neumáticas':['herramientas neumaticas'],
+ 'Machos, tarrajas y reparación de roscas':['machos y tarrajas','tarrajas','roscas y reparacion'],
+ 'Medición y diagnóstico':['medicion y diagnostico','diagnostico automotriz'],
+ 'Carga y remolque':['carga y remolque','remolque','carga y transporte','linga y sujecion'],
+ 'Lubricación y servicio de aceite':['aceite y servicio','lubricacion'],
+ 'Herramientas automotrices':['herramientas automotrices','automotriz'],
+ 'Accesorios de taller':['accesorios','accesorios de taller'],
+ 'Pistolas y aerógrafos':['pistolas','pistolas y aire'],
+ 'Discos y abrasivos':['discos y abrasivos'],
+ 'Multiplicadores de fuerza':['multiplicadores']
+ };
+ for(const [label,keys] of Object.entries(groups)) if(keys.includes(key)) return label;
+ return raw;
+}
 function brandIndex(card){
     const brand = (card.dataset.brand || '').toLowerCase();
     const pos = BRAND_ORDER.indexOf(brand);
@@ -9559,86 +9568,55 @@ function hasPromo(card, type){
     return !!(badge && badge.classList.contains(type));
 }
 
-const SEARCH_SYNONYM_GROUPS = [
- ['cubo','cubos','dado','dados','socket','sockets','copa','copas','bocallave','bocallaves'],
- ['juego de cubos','juego de dados','set de dados','juego de sockets','socket set','juego de copas'],
- ['cubo de impacto','dado de impacto','impact socket','socket de impacto'],
- ['multimetro','multimetros','multímetro','tester','multitester','multimeter','polimetro','polímetro','voltimetro','voltímetro','medidor electrico'],
- ['ratchet','rachet','carraca','matraca','trinquete','ratchet wrench'],
- ['llave de impacto','pistola de impacto','impact wrench','pistola neumatica de impacto'],
- ['maneral','barra de fuerza','barra de poder','breaker bar','palanca de fuerza'],
- ['gata','gato hidraulico','gato de piso','floor jack','hydraulic jack'],
- ['burra','caballete','torre de soporte','jack stand','soporte para vehiculo'],
- ['extractor','sacapoleas','saca poleas','puller','extractor de rodamientos'],
- ['torquimetro','llave dinamometrica','torque wrench','llave de torque'],
- ['alicate','pinza','tenaza','pliers'],
- ['destornillador','desarmador','atornillador manual','screwdriver'],
- ['compresor','compresora','air compressor','compresor de aire'],
- ['taladro','drill','perforadora'],
- ['esmeril','amoladora','pulidora angular','grinder','angular grinder'],
- ['lijadora','sander','sandadora'],
- ['soldadora','maquina de soldar','welder','welding machine'],
- ['prensa hidraulica','press','hydraulic press'],
- ['llave allen','llave hexagonal','hex key','allen key'],
- ['llave combinada','llave mixta','combination wrench'],
- ['llave ajustable','llave francesa','llave inglesa','adjustable wrench'],
- ['llave de tubo','llave stilson','llave stillson','pipe wrench'],
- ['calibrador','pie de rey','vernier','caliper'],
- ['micrometro','micrometer'],
- ['manometro','medidor de presion','pressure gauge'],
- ['inflador','bomba de aire','air inflator'],
- ['engrasadora','grasera','pistola de grasa','grease gun'],
- ['pistola de pintura','pistola para pintar','spray gun'],
- ['pistola de calor','heat gun'],
- ['remachadora','remachador','riveter','riveting tool'],
- ['cortatubos','corta tubos','pipe cutter','tube cutter'],
- ['terraja','tarraja','die set','rosca externa'],
- ['machuelo','macho de roscar','tap set','macho roscador'],
- ['broca','mecha','drill bit'],
- ['disco de corte','cutting disc','cut off wheel'],
- ['cargador de bateria','battery charger','cargador de baterias'],
- ['arrancador de bateria','jump starter','booster de bateria'],
- ['llave de filtro','extractor de filtro','oil filter wrench'],
- ['grua de motor','pluma de motor','engine hoist'],
- ['soporte de motor','base para motor','engine stand'],
- ['camilla de mecanico','camilla de taller','mechanic creeper'],
- ['carro de herramientas','carrito de herramientas','tool cart'],
- ['caja de herramientas','toolbox','tool box'],
- ['polipasto','tecle','chain hoist'],
- ['eslinga','linga','cincha','correa de amarre','ratchet strap'],
- ['torno','winch','malacate'],
- ['gato de botella','gata de botella','bottle jack'],
- ['hidrolavadora','lavadora a presion','pressure washer'],
- ['sierra caladora','caladora','jigsaw'],
- ['sierra circular','circular saw'],
- ['llave de cruz','cruceta','llave para ruedas','lug wrench']
+// Search aliases are assigned to the actual tool, never to its included accessories.
+const SEARCH_ALIASES = [
+ [/^(juego de )?cubos?\b/, 'cubo dado socket copa bocallave'],
+ [/^(juego de )?cubos? de impacto\b/, 'dado de impacto socket de impacto impact socket'],
+ [/^gata\b/, 'gata gato jack'],
+ [/^gata.*hidraulica|^gata de botella/, 'gato hidraulico hydraulic jack'],
+ [/^gata de botella/, 'gato de botella bottle jack'],
+ [/^gata.*perfil bajo|^gata hidraulica(?!.*botella)/, 'gato de piso floor jack'],
+ [/^ratchet\b/, 'ratchet rachet carraca matraca trinquete'],
+ [/^multimetro\b/, 'tester multitester multimeter polimetro'],
+ [/^llave de impacto/, 'pistola de impacto impact wrench'],
+ [/^maneral/, 'barra de fuerza barra de poder breaker bar'],
+ [/^burras?\b/, 'burra caballete jack stand torre de soporte'],
+ [/^extractor.*(polea|volante)/, 'sacapoleas saca poleas puller'],
+ [/^extractor.*roles/, 'extractor de rodamientos extractor de baleros'],
+ [/^torquimetro/, 'llave dinamometrica llave de torque torque wrench'],
+ [/^(juego de )?alicates?\b/, 'alicate pinza tenaza pliers'],
+ [/^(juego de |set de )?des(tornillador|atornillador)/, 'destornillador desatornillador desarmador screwdriver'],
+ [/^compresor \d/, 'compresor de aire compresora air compressor'],
+ [/^taladro/, 'drill perforadora'],[/^esmeril/, 'esmeril amoladora grinder'],
+ [/^lijadora/, 'sander sandadora'],[/^prensa hidraulica/, 'hydraulic press'],
+ [/^engrasadora/, 'grasera pistola de grasa grease gun'],[/^pistola pintar/, 'pistola de pintura pistola para pintar spray gun'],
+ [/^juego de tarrajas/, 'terraja tarraja die set machuelo macho de roscar'],
+ [/^juego de brocas/, 'broca mecha drill bit'],[/^cargador de bateria/, 'battery charger'],
+ [/^(set de llaves|llave|alicate) para? filtros?/, 'llave de filtro extractor de filtro oil filter wrench'],
+ [/^grua|^pluma hidraulica/, 'grua de motor pluma de motor engine hoist'],
+ [/^camilla/, 'camilla de mecanico mechanic creeper'],[/^tecle/, 'polipasto chain hoist'],[/^linga/, 'eslinga cincha correa de amarre']
 ];
-const SEARCH_GROUPS_NORMALIZED = SEARCH_SYNONYM_GROUPS.map(group => [...new Set(group.map(normalizeText))]);
-function hasPhrase(haystack, phrase){
- return (' '+haystack+' ').includes(' '+phrase+' ');
+const SINGULAR = {cubos:'cubo',dados:'dado',sockets:'socket',copas:'copa',bocallaves:'bocallave',gatas:'gata',gatos:'gato',ratchets:'ratchet',matracas:'matraca',compresores:'compresor',multimetros:'multimetro',torquimetros:'torquimetro',extractores:'extractor',alicates:'alicate',pinzas:'pinza',llaves:'llave',pistolas:'pistola',prensas:'prensa',taladros:'taladro',burras:'burra',brocas:'broca',tarrajas:'tarraja',destornilladores:'destornillador',desatornilladores:'destornillador',desatornillador:'destornillador',juegos:'juego',mangueras:'manguera',discos:'disco',manerales:'maneral',extensiones:'extension',adaptadores:'adaptador',bombas:'bomba',lijadoras:'lijadora',esmeriles:'esmeril',medidores:'medidor',soportes:'soporte',cargadores:'cargador',camillas:'camilla',carritos:'carrito',cajas:'caja',puntas:'punta',filtros:'filtro'};
+function searchWords(value){return normalizeText(value).split(' ').filter(Boolean).map(w=>SINGULAR[w]||w);}
+const STOP_WORDS=new Set(['de','del','la','el','los','las','para','con','y','en','un','una']);
+function matchesSearch(card,query){
+ const words=searchWords(query).filter(w=>!STOP_WORDS.has(w));
+ if(!words.length)return true;
+ const name=normalizeText(productName(card));
+ const code=normalizeText(card.querySelector('.meta b')?.textContent);
+ if(code && code.replace(/ /g,'')===normalizeText(query).replace(/ /g,''))return true;
+ // A single tool family must describe the item itself, not an accessory or application.
+ const family=words[0];
+ const gates={cubo:/^(juego de )?cubos?\b/,dado:/^(juego de )?cubos?\b/,socket:/^(juego de )?cubos?\b/,copa:/^(juego de )?cubos?\b/,gata:/^gata\b/,gato:/^gata\b/,ratchet:/^ratchet\b/,matraca:/^ratchet\b/,carraca:/^ratchet\b/,compresor:/^compresor \d/,tester:/^multimetro\b/,multimetro:/^multimetro\b/,torquimetro:/^torquimetro\b/};
+ if(gates[family] && !(family==='compresor' && words.some(w=>['resortes','resorte','anillos','anillo','piston'].includes(w))) && !gates[family].test(name))return false;
+ const indexed=new Set(searchWords([name,code,card.dataset.brand,...SEARCH_ALIASES.filter(([r])=>r.test(name)).map(([,a])=>a)].join(' ')));
+ return words.every((w,i)=>indexed.has(w)|| (i===words.length-1 && w.length>=3 && !gates[w] && searchWords(name).some(t=>t.startsWith(w))));
 }
-function expandSearchTerms(query){
- const normalized = normalizeText(query);
- if(!normalized) return [];
- const terms = new Set([normalized]);
- SEARCH_GROUPS_NORMALIZED.forEach(group => {
-  if(group.some(term => hasPhrase(normalized,term))) group.forEach(term => terms.add(term));
- });
- return [...terms];
-}
-cards.forEach(card => {
- const name = normalizeText(productName(card));
- const em = card.querySelector('.meta em');
- const rawCategory = normalizeText(em ? em.textContent : '');
- const category = normalizeText(categoryName(card));
- const baseSearch = normalizeText(card.innerText);
- const aliases = new Set();
- SEARCH_GROUPS_NORMALIZED.forEach(group => {
-  if(group.some(term => hasPhrase(name,term) || hasPhrase(rawCategory,term))) group.forEach(term => aliases.add(term));
- });
- // Category aliases are included only for the actual product family.
- card.dataset.search = [baseSearch, category, ...aliases].join(' ');
- card.dataset.category = category;
+cards.forEach(card=>{
+ const label=categoryName(card);
+ card.dataset.categoryLabel=label;
+ card.dataset.category=normalizeText(label);
+ card.querySelector('.meta em').textContent=label;
 });
 
 function buildCategoryPanel(){
@@ -9754,7 +9732,7 @@ function renderCatalog(){
     removeGeneratedElements();
 
     const searchText = normalizeText(q ? q.value : '');
-    const searchTerms = expandSearchTerms(searchText);
+
 
     cards.forEach(card => {
         card.classList.add('hidden');
@@ -9763,8 +9741,7 @@ function renderCatalog(){
 
     let visibleCards = cards.filter(card => {
         const matchesView = matchesCurrentView(card);
-        const searchable = card.dataset.search || '';
-        const matchesText = !searchText || searchTerms.some(term => searchable.includes(term));
+        const matchesText = !searchText || matchesSearch(card, searchText);
         return matchesView && matchesText;
     });
 
