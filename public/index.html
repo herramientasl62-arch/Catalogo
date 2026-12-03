@@ -6202,7 +6202,7 @@ html body #productModal #modalContent article.card .regular-amount{color:#687483
 </p>
 <div class="price">₡149.000</div>
 </article>
-<article class="card brand-uyustools" data-brand="ferton1">
+<article class="card brand-uyustools" data-brand="ferton">
 <img alt="Gata para Cajas 1 Tonelada" decoding="async" draggable="false" loading="lazy" src="IMG FERTON/GAF001.jpg"/>
 <div class="meta">
 <b>GAF001</b>
@@ -9285,7 +9285,7 @@ html body #productModal #modalContent article.card .regular-amount{color:#687483
 </p>
 <div class="price">₡49.000</div>
 </article>
-<article class="card brand-epont" data-brand="EPONT">
+<article class="card brand-epont" data-brand="epont">
 <img alt="Soporte Transversal" decoding="async" draggable="false" loading="lazy" src="IMG EPONT/E2305.jpg"/>
 <div class="meta"><b>E2305</b><em>Equipos hidráulicos</em><span class="brand-label epont">EPONT</span></div>
 <div class="availability-status status-sold">🔴 Agotado</div>
@@ -9599,18 +9599,54 @@ const SEARCH_ALIASES = [
 const SINGULAR = {cubos:'cubo',dados:'dado',sockets:'socket',copas:'copa',bocallaves:'bocallave',gatas:'gata',gatos:'gato',ratchets:'ratchet',matracas:'matraca',compresores:'compresor',multimetros:'multimetro',torquimetros:'torquimetro',extractores:'extractor',alicates:'alicate',pinzas:'pinza',llaves:'llave',pistolas:'pistola',prensas:'prensa',taladros:'taladro',burras:'burra',brocas:'broca',tarrajas:'tarraja',destornilladores:'destornillador',desatornilladores:'destornillador',desatornillador:'destornillador',juegos:'juego',mangueras:'manguera',discos:'disco',manerales:'maneral',extensiones:'extension',adaptadores:'adaptador',bombas:'bomba',lijadoras:'lijadora',esmeriles:'esmeril',medidores:'medidor',soportes:'soporte',cargadores:'cargador',camillas:'camilla',carritos:'carrito',cajas:'caja',puntas:'punta',filtros:'filtro'};
 function searchWords(value){return normalizeText(value).split(' ').filter(Boolean).map(w=>SINGULAR[w]||w);}
 const STOP_WORDS=new Set(['de','del','la','el','los','las','para','con','y','en','un','una']);
+// Índice de búsqueda: únicamente nombres, códigos, marcas y alias propios del producto.
+// No se indexan especificaciones ni categorías genéricas, para evitar coincidencias ajenas.
+const SEARCH_INDEX = new WeakMap();
+const SEARCH_FAMILY_GATES = {
+ cubo:/^(juego de )?cubos?\b/, dado:/^(juego de )?cubos?\b/,
+ socket:/^(juego de )?cubos?\b/, copa:/^(juego de )?cubos?\b/,
+ bocallave:/^(juego de )?cubos?\b/,
+ gata:/^gata\b/, gato:/^gata\b/,
+ ratchet:/^ratchet\b/, matraca:/^ratchet\b/, carraca:/^ratchet\b/,
+ compresor:/^compresor \d/, tester:/^multimetro\b/,
+ multimetro:/^multimetro\b/, torquimetro:/^torquimetro\b/
+};
+function searchIndex(card){
+ let entry=SEARCH_INDEX.get(card);
+ if(!entry){
+  const name=normalizeText(productName(card));
+  const code=normalizeText(card.querySelector('.meta b')?.textContent).replace(/ /g,'');
+  const aliases=SEARCH_ALIASES.filter(([pattern])=>pattern.test(name)).map(([,alias])=>alias);
+  const terms=Array.from(new Set(searchWords([name,card.dataset.brand,...aliases].join(' '))));
+  entry={name,code,terms};
+  SEARCH_INDEX.set(card,entry);
+ }
+ return entry;
+}
 function matchesSearch(card,query){
- const words=searchWords(query).filter(w=>!STOP_WORDS.has(w));
+ let normalized=normalizeText(query);
+ if(!normalized)return true;
+ // Admite tanto CU como C U, y VT01015, VT-01015 o fragmentos como 10 15.
+ if(/^[a-z](?: [a-z])+$/.test(normalized)) normalized=normalized.replace(/ /g,'');
+ const compact=normalized.replace(/ /g,'');
+ const {name,code,terms}=searchIndex(card);
+ if(code && code.includes(compact))return true;
+ // Una secuencia de cifras separadas por espacios se interpreta como fragmento de código.
+ if(/^\d+(?:\s+\d+)+$/.test(String(query).trim()))return false;
+ const words=searchWords(normalized).filter(w=>!STOP_WORDS.has(w));
  if(!words.length)return true;
- const name=normalizeText(productName(card));
- const code=normalizeText(card.querySelector('.meta b')?.textContent);
- if(code && code.replace(/ /g,'')===normalizeText(query).replace(/ /g,''))return true;
- // A single tool family must describe the item itself, not an accessory or application.
- const family=words[0];
- const gates={cubo:/^(juego de )?cubos?\b/,dado:/^(juego de )?cubos?\b/,socket:/^(juego de )?cubos?\b/,copa:/^(juego de )?cubos?\b/,gata:/^gata\b/,gato:/^gata\b/,ratchet:/^ratchet\b/,matraca:/^ratchet\b/,carraca:/^ratchet\b/,compresor:/^compresor \d/,tester:/^multimetro\b/,multimetro:/^multimetro\b/,torquimetro:/^torquimetro\b/};
- if(gates[family] && !(family==='compresor' && words.some(w=>['resortes','resorte','anillos','anillo','piston'].includes(w))) && !gates[family].test(name))return false;
- const indexed=new Set(searchWords([name,code,card.dataset.brand,...SEARCH_ALIASES.filter(([r])=>r.test(name)).map(([,a])=>a)].join(' ')));
- return words.every((w,i)=>indexed.has(w)|| (i===words.length-1 && w.length>=3 && !gates[w] && searchWords(name).some(t=>t.startsWith(w))));
+ // Las consultas con una familia completa mantienen las restricciones de relevancia.
+ // "juego de cubos" requiere además que sea un juego, no un cubo individual.
+ const isSet=words[0]==='juego'||words[0]==='set';
+ const family=words[isSet?1:0];
+ const gate=SEARCH_FAMILY_GATES[family];
+ const specificCompressor=family==='compresor' && words.some(w=>/^(resort|anill|piston)/.test(w));
+ if(gate && !specificCompressor && !gate.test(name))return false;
+ // Cada término escrito debe corresponder a una palabra o a su comienzo.
+ // Un código puede combinarse con el nombre (p. ej., "cubo DAA").
+ return words.every(w=>terms.some(t=>t.startsWith(w)) ||
+  (/[0-9]/.test(w) && code.includes(w)) ||
+  (/^[a-z]{2,}$/.test(w) && code.startsWith(w)));
 }
 cards.forEach(card=>{
  const label=categoryName(card);
@@ -9741,7 +9777,7 @@ function renderCatalog(){
 
     let visibleCards = cards.filter(card => {
         const matchesView = matchesCurrentView(card);
-        const matchesText = !searchText || matchesSearch(card, searchText);
+        const matchesText = !searchText || matchesSearch(card, q.value);
         return matchesView && matchesText;
     });
 
